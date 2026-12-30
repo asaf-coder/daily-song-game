@@ -14,7 +14,7 @@
 <div id="root"><p class="p-8 text-center">טוען…</p></div>
 <script>
 // ===== הגדרות: מלאו כאן (רק את המפתח הציבורי, לעולם לא service_role) =====
-const SUPABASE_URL = 'https://kmqwreyqhshqlhvuoaln.supabase.co/rest/v1/'
+const SUPABASE_URL = 'https://kmqwreyqhshqlhvuoaln.supabase.co'
 const SUPABASE_ANON_KEY = 'sb_publishable_4caNC669dLIW51VzSWxaVA_fmb7dLCI'
 const configured = !SUPABASE_URL.includes('YOUR-')
 const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null
