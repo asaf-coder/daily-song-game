@@ -236,7 +236,7 @@ function Game({ songs, game, setGame, onFinish }) {
     setList([])
     if (q.trim().length < 2) return
     let live = true
-    const t = setTimeout(() => searchSongs(q.trim())
+    const t = setTimeout(() => itunes.searchSongs(q.trim())
       .then(r => { if (live) { setList(r); setMsg(r.length ? '' : 'לא נמצאו תוצאות לחיפוש') } })
       .catch(() => live && setMsg('החיפוש לא זמין כרגע, נסו בעוד רגע')), 300)
     return () => { live = false; clearTimeout(t) }
