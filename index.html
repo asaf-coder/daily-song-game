@@ -69,8 +69,7 @@ const submitScore = async (challenge_id, pattern) => {
   const { error } = await db.from('scores').insert({ challenge_id, results_pattern: pattern, total_score: pattern.reduce((a, b) => a + b, 0) })
   if (error && error.code !== '23505') throw error // 23505: כבר נשלח היום
 }
-const getStats = async (challenge_id, user_score) => ok(await db.rpc('get_daily_stats', { challenge_id, user_score }))[0]
-const createSquad = async squad_name => ok(await db.rpc('create_squad', { squad_name }))
+const getStats = async (challenge_id, user_score) => ok(await db.rpc('get_daily_stats', { p_challenge_id: challenge_id, p_user_score: user_score }))[0]const createSquad = async squad_name => ok(await db.rpc('create_squad', { squad_name }))
 const joinSquad = async code => ok(await db.rpc('join_squad', { code }))
 const leaderboard = async p_squad => ok(await db.rpc('get_leaderboard', { p_squad }))
 
