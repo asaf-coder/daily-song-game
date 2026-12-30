@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>חמישייה</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
+</head>
+<body class="bg-[#14102a] text-[#f3f0ff]">
+<div id="root"><p class="p-8 text-center">טוען…</p></div>
+<script>
+// ===== הגדרות: מלאו כאן (רק את המפתח הציבורי, לעולם לא service_role) =====
+const SUPABASE_URL = 'https://YOUR-PROJECT.supabase.co'
+const SUPABASE_ANON_KEY = 'YOUR-ANON-KEY'
+const configured = !SUPABASE_URL.includes('YOUR-')
+const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null
+</script>
+<script type="text/babel" data-presets="react">
+const { useState, useEffect, useRef } = React
+// ===== src/itunes.js =====
+const itunes = (() => {
+// JSONP: עוקף בעיות CORS בדפדפן
+const cache = new Map()
+function searchSongs(term) {
+  if (cache.has(term)) return Promise.resolve(cache.get(term))
+  return new Promise((resolve, reject) => {
+    const cb = 'it' + Math.random().toString(36).slice(2), script = document.createElement('script')
+    const end = () => { clearTimeout(timer); script.remove(); window[cb] = () => {} }
+    const bad = () => { end(); reject(new Error('itunes')) }
+    const timer = setTimeout(bad, 6000)
+    window[cb] = d => { end(); cache.set(term, d.results); resolve(d.results) }
+    script.onerror = bad
+    script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=8&country=IL&callback=${cb}`
+    document.head.append(script)
+  })
+}
+const norm = s => (s || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '')
+const isMatch = (guess, song) => guess.trackId === song.trackId || (
+  [song.title, song.itunesTitle].some(t => norm(t) === norm(guess.trackName)) &&
+  [song.artist, song.itunesArtist].some(a => norm(a) === norm(guess.artistName)))
+
+return { searchSongs, isMatch }
+})()
+// ===== src/api.js =====
+const api = (() => {
+const ok = ({ data, error }) => { if (error) throw error; return data }
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
+
+async function signIn() {
+  const { session } = ok(await db.auth.getSession())
+  return session?.user ?? ok(await db.auth.signInAnonymously()).user
+}
+async function load() {
+  const user = await signIn(), id = today()
+  const [challenge, profile, score, squads] = await Promise.all([
+    db.from('daily_challenges').select().eq('id', id).maybeSingle(),
+    db.from('users').select().eq('id', user.id).maybeSingle(),
+    db.from('scores').select().eq('challenge_id', id).maybeSingle(),
+    db.from('squads').select(),
+  ]).then(r => r.map(ok))
+  return { user, challenge, profile, score, squads }
+}
+const saveNickname = async nickname => ok(await db.from('users').insert({ nickname }))
+const submitScore = async (challenge_id, pattern) => {
+  const { error } = await db.from('scores').insert({ challenge_id, results_pattern: pattern, total_score: pattern.reduce((a, b) => a + b, 0) })
+  if (error && error.code !== '23505') throw error // 23505: כבר נשלח היום
+}
+const getStats = async (challenge_id, user_score) => ok(await db.rpc('get_daily_stats', { challenge_id, user_score }))[0]
+const createSquad = async squad_name => ok(await db.rpc('create_squad', { squad_name }))
+const joinSquad = async code => ok(await db.rpc('join_squad', { code }))
+const leaderboard = async p_squad => ok(await db.rpc('get_leaderboard', { p_squad }))
+
+return { today, signIn, load, saveNickname, submitScore, getStats, createSquad, joinSquad, leaderboard }
+})()
+// ===== src/Game.jsx =====
+const Game = (() => {
+const { searchSongs, isMatch } = itunes
+
+const DUR = [500, 1500, 4000], PTS = [100, 60, 30]
+const hot = 'rounded-xl bg-[#ff4d8d] text-[#1b0713] px-4 py-3 font-semibold disabled:opacity-50'
+
+function Game({ songs, game, setGame }) {
+  const i = game.pattern.length - (game.reveal ? 1 : 0), song = songs[i]
+  const audio = useRef(null), timer = useRef(), frame = useRef()
+  const [status, setStatus] = useState('idle'), [q, setQ] = useState(''), [list, setList] = useState([]), [msg, setMsg] = useState('')
+  if (!audio.current) audio.current = new Audio()
+
+  const stop = () => {
+    clearTimeout(timer.current); cancelAnimationFrame(frame.current)
+    const a = audio.current
+    a.onplaying = null; a.pause(); if (a.readyState) a.currentTime = 0
+    setStatus('idle')
+  }
+  useEffect(() => { const a = audio.current; a.preload = 'auto'; a.src = song.previewUrl; a.load(); return stop }, [song.previewUrl])
+
+  const play = full => {
+    stop(); setMsg(''); setStatus('loading')
+    const a = audio.current, ms = full ? 30000 : DUR[game.stage]
+    a.onplaying = () => {
+      setStatus('playing')
+      clearTimeout(timer.current); cancelAnimationFrame(frame.current)
+      timer.current = setTimeout(stop, ms - a.currentTime * 1000)
+      const tick = () => { if (a.currentTime * 1000 >= ms) stop(); else frame.current = requestAnimationFrame(tick) }
+      tick()
+    }
+    a.onwaiting = () => { clearTimeout(timer.current); setStatus('loading') }
+    a.onended = stop
+    // play() נקרא ישירות מתוך הלחיצה, בשביל Safari
+    a.play().catch(e => { if (e.name !== 'AbortError') { stop(); setMsg('השמע לא נטען. נסו שוב') } })
+  }
+
+  useEffect(() => {
+    setList([])
+    if (q.trim().length < 2) return
+    let live = true
+    const t = setTimeout(() => searchSongs(q.trim())
+      .then(r => { if (live) { setList(r); setMsg(r.length ? '' : 'לא נמצאו תוצאות') } })
+      .catch(() => live && setMsg('החיפוש לא זמין כרגע, נסו בעוד רגע')), 300)
+    return () => { live = false; clearTimeout(t) }
+  }, [q])
+
+  const answer = guess => {
+    stop(); setQ(''); setMsg('')
+    const right = guess && isMatch(guess, song)
+    if (right || game.stage === 2) setGame({ ...game, reveal: true, pattern: [...game.pattern, right ? PTS[game.stage] : 0] })
+    else { setGame({ ...game, stage: game.stage + 1 }); setMsg('לא הפעם. נפתח עוד קצת') }
+  }
+
+  return <div className="space-y-3 text-center">
+    <p>שיר {i + 1} מתוך 5{!game.reveal && ` · ${DUR[game.stage] / 1000} שניות · ${PTS[game.stage]} נק׳`}</p>
+    {game.reveal ? <>
+      <img src={song.artworkUrl} alt={`עטיפת האלבום של ${song.title}`} className="w-52 h-52 mx-auto rounded-2xl" />
+      <p className="text-xl font-bold">{song.title}</p><p>{song.artist}</p>
+      <p>{game.pattern[i] ? `+${game.pattern[i]} נק׳` : 'לא הפעם'}</p>
+      <button className="underline block mx-auto" onClick={() => status === 'idle' ? play(true) : stop()}>{status === 'idle' ? 'השמעת 30 שניות' : status === 'loading' ? 'טוען…' : 'עצירה'}</button>
+      <button className={hot} onClick={() => { stop(); setGame({ pattern: game.pattern, stage: 0 }) }}>{i < 4 ? 'לשיר הבא' : 'לתוצאות'}</button>
+    </> : <>
+      <button className={hot + ' w-24 h-24 !rounded-full text-3xl'} onClick={() => play(false)} aria-label="נגן">
+        {status === 'loading' ? <span className="inline-block w-8 h-8 border-4 border-current border-t-transparent rounded-full animate-spin" /> : '▶'}
+      </button>
+      <input className="w-full rounded-xl bg-[#211a40] p-3" value={q} onChange={e => setQ(e.target.value)} placeholder="חפשו שיר או אמן" />
+      {list.map(r => <button key={r.trackId} className="w-full rounded-xl bg-[#322a5c] p-3 text-right" onClick={() => answer(r)}>{r.trackName} — {r.artistName}</button>)}
+      <button className="underline" onClick={() => answer(null)}>דלגו</button>
+    </>}
+    <p className="text-[#ffd23f]" aria-live="polite">{msg}</p>
+  </div>
+}
+
+return Game
+})()
+// ===== src/App.jsx =====
+const App = (() => {
+
+const square = p => p === 100 ? '🟩' : p === 60 ? '🟨' : p === 30 ? '🟧' : '🟥'
+const btn = 'rounded-xl bg-[#322a5c] px-4 py-3 font-semibold', hot = 'rounded-xl bg-[#ff4d8d] text-[#1b0713] px-4 py-3 font-semibold'
+const field = 'w-full rounded-xl bg-[#211a40] p-3'
+const stored = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
+
+function App() {
+  const [data, setData] = useState(), [game, setGame] = useState(), [error, setError] = useState('')
+  const [invite, setInvite] = useState(new URLSearchParams(location.search).get('squad'))
+  const fail = e => setError(e.message === 'squad_not_found' ? 'לא נמצאה חבורה עם הקוד הזה' : 'משהו נכשל. בדקו את החיבור ורעננו')
+  const refresh = async () => {
+    const d = await api.load(); setData(d)
+    setGame(g => g ?? stored('game-' + d.challenge?.id) ?? { pattern: [], stage: 0 })
+  }
+  useEffect(() => { refresh().catch(fail) }, [])
+  useEffect(() => { if (data?.challenge && game) localStorage.setItem('game-' + data.challenge.id, JSON.stringify(game)) }, [game])
+  useEffect(() => {
+    if (!invite || !data?.profile) return
+    api.joinSquad(invite).then(() => { history.replaceState(null, '', location.pathname); setInvite(null); return refresh() }).catch(e => { setInvite(null); fail(e) })
+  }, [invite, data?.profile])
+
+  if (!data || !game) return <p className="p-8 text-center">{error || 'טוען…'}</p>
+  const { challenge, profile, score } = data
+  if (!challenge) return <p className="p-8 text-center">עוד אין אתגר להיום. חזרו בקרוב</p>
+  const done = score || game.pattern.length === 5
+  return <main className="max-w-md mx-auto p-4">
+    <h1 className="text-3xl font-bold">חמישייה 🎧</h1>
+    <p className="text-[#3ee6ff] mb-4">{challenge.theme}</p>
+    {error && <p className="text-[#ffd23f] mb-3">{error}</p>}
+    {!profile && (done || invite) ? <Nickname onSave={n => api.saveNickname(n).then(refresh).catch(fail)} />
+      : done ? <Results data={data} pattern={score?.results_pattern ?? game.pattern} refresh={refresh} fail={fail} />
+      : <Game songs={challenge.songs} game={game} setGame={setGame} />}
+  </main>
+}
+
+function Nickname({ onSave }) {
+  const [name, setName] = useState('')
+  return <div className="space-y-3"><p>איך לקרוא לכם בטבלה?</p>
+    <input className={field} maxLength={16} value={name} onChange={e => setName(e.target.value)} placeholder="כינוי" />
+    <button className={hot} disabled={name.trim().length < 2} onClick={() => onSave(name.trim())}>שמירה</button></div>
+}
+
+function Results({ data: { user, challenge, squads }, pattern, refresh, fail }) {
+  const total = pattern.reduce((a, b) => a + b, 0)
+  const [stats, setStats] = useState(), [sid, setSid] = useState(squads[0]?.id), [rows, setRows] = useState([])
+  const [text, setText] = useState(''), [copied, setCopied] = useState(false)
+  const squad = squads.find(s => s.id === sid)
+  useEffect(() => { api.submitScore(challenge.id, pattern).then(() => api.getStats(challenge.id, total)).then(setStats).catch(fail) }, [])
+  useEffect(() => {
+    if (!sid || !stats) return
+    const get = () => api.leaderboard(sid).then(setRows).catch(fail)
+    get(); const t = setInterval(get, 30000); return () => clearInterval(t)
+  }, [sid, stats])
+  const enter = promise => promise.then(s => { setSid(s.id); setText(''); return refresh() }).catch(fail)
+  const rank = rows.findIndex(r => r.user_id === user.id) + 1
+  const link = location.origin + location.pathname + (squad ? `?squad=${squad.invite_code}` : '')
+  const share = [`🎧 אתגר השירים היומי (${challenge.theme})`, pattern.map(square).join(' '),
+    `ניקוד: ${total}/500` + (stats?.total_players > 1 ? ` (עקפתי ${stats.percentile}% מהשחקנים!)` : ''),
+    rank ? `מקום #${rank} בחבורה 🏆` : '', link].filter(Boolean).join('\n')
+  const max = Math.max(1, ...(stats?.distribution ?? []))
+  return <div className="space-y-4">
+    <p className="text-center text-5xl font-bold">{total}<span className="text-lg">/500</span></p>
+    <p className="text-center text-3xl">{pattern.map(square).join(' ')}</p>
+    {stats && <section>
+      <p>{stats.total_players > 1 ? `עקפתם ${stats.percentile}% מהשחקנים היום` : 'אתם הראשונים היום'} · ממוצע {stats.average_score} · {stats.total_players} שחקנים</p>
+      <div className="flex items-end gap-1 h-24 mt-2" dir="ltr">{stats.distribution.map((n, b) =>
+        <div key={b} className={'flex-1 ' + (b === Math.max(0, Math.floor((total - 1) / 100)) ? 'bg-[#ff4d8d]' : 'bg-[#4a3f80]')} style={{ height: `${n / max * 100}%` }} />)}</div>
+      <div className="flex text-xs" dir="ltr">{['0-100', '101-200', '201-300', '301-400', '401-500'].map(l => <span key={l} className="flex-1 text-center">{l}</span>)}</div>
+    </section>}
+    <button className={hot + ' w-full'} onClick={() => navigator.clipboard.writeText(share).then(() => setCopied(true))}>{copied ? 'הועתק ✓' : 'העתקת תוצאה'}</button>
+    <a className="block text-center underline" href={'https://wa.me/?text=' + encodeURIComponent(share)}>שליחה בוואטסאפ</a>
+    <section className="space-y-2">
+      <h2 className="text-xl font-bold">החבורה שלי</h2>
+      {squads.length > 0 && <select className={field} value={sid} onChange={e => setSid(e.target.value)}>{squads.map(s => <option key={s.id} value={s.id}>{s.name} ({s.invite_code})</option>)}</select>}
+      {rows.map((r, n) => <div key={r.user_id} className={'flex justify-between p-2 rounded ' + (r.user_id === user.id ? 'bg-[#ff4d8d] text-[#1b0713]' : '')}>
+        <span>{n + 1}. {r.nickname} 🔥{r.streak}</span><b>{r.total_score ?? 'טרם שיחק/ה'}</b></div>)}
+      {rank > 1 && <p>{rows[0].total_score - total} נק׳ מהמקום הראשון</p>}
+      <input className={field} value={text} onChange={e => setText(e.target.value)} placeholder="קוד להצטרפות, או שם לחבורה חדשה" />
+      <div className="flex gap-2"><button className={btn} onClick={() => enter(api.joinSquad(text))}>הצטרפות</button>
+        <button className={btn} onClick={() => enter(api.createSquad(text.trim()))}>יצירת חבורה</button></div>
+    </section>
+  </div>
+}
+
+return App
+})()
+const root = ReactDOM.createRoot(document.getElementById('root'))
+root.render(configured ? <App /> : <p className="p-8 text-center">חסרים פרטי החיבור ל-Supabase בראש הקובץ index.html</p>)
+</script>
+</body>
+</html>
