@@ -105,4 +105,228 @@ const COLORS = { 100: '#1F6F6B', 60: '#E0A526', 30: '#D9782D', 0: '#C4452D' }
 function Game({ songs, game, setGame }) {
   const i = game.pattern.length - (game.reveal ? 1 : 0), song = songs[i]
   const audio = useRef(null), timer = useRef(), frame = useRef()
-  const [status, setStatus] = useState('idle'), [q, setQ]
+  const [status, setStatus] = useState('idle'), [q, setQ] = useState(''), [list, setList] = useState([]), [msg, setMsg] = useState('')
+  if (!audio.current) audio.current = new Audio()
+
+  const stop = () => {
+    clearTimeout(timer.current); cancelAnimationFrame(frame.current)
+    const a = audio.current
+    a.onplaying = null; a.pause(); if (a.readyState) a.currentTime = 0
+    setStatus('idle')
+  }
+  useEffect(() => { const a = audio.current; a.preload = 'auto'; a.src = song.previewUrl; a.load(); return stop }, [song.previewUrl])
+
+  const play = full => {
+    stop(); setMsg(''); setStatus('loading')
+    const a = audio.current, ms = full ? 30000 : DUR[game.stage]
+    a.onplaying = () => {
+      setStatus('playing')
+      clearTimeout(timer.current); cancelAnimationFrame(frame.current)
+      timer.current = setTimeout(stop, ms - a.currentTime * 1000)
+      const tick = () => { if (a.currentTime * 1000 >= ms) stop(); else frame.current = requestAnimationFrame(tick) }
+      tick()
+    }
+    a.onwaiting = () => { clearTimeout(timer.current); setStatus('loading') }
+    a.onended = stop
+    // play() נקרא ישירות מתוך הלחיצה, בשביל Safari
+    a.play().catch(e => { if (e.name !== 'AbortError') { stop(); setMsg('השמע לא נטען. נסו שוב') } })
+  }
+
+  useEffect(() => {
+    setList([])
+    if (q.trim().length < 2) return
+    let live = true
+    const t = setTimeout(() => searchSongs(q.trim())
+      .then(r => { if (live) { setList(r); setMsg(r.length ? '' : 'לא נמצאו תוצאות') } })
+      .catch(() => live && setMsg('החיפוש לא זמין כרגע, נסו בעוד רגע')), 300)
+    return () => { live = false; clearTimeout(t) }
+  }, [q])
+
+  const answer = guess => {
+    stop(); setQ(''); setMsg('')
+    const right = guess && isMatch(guess, song)
+    if (right || game.stage === 2) setGame({ ...game, reveal: true, pattern: [...game.pattern, right ? PTS[game.stage] : 0] })
+    else { setGame({ ...game, stage: game.stage + 1 }); setMsg('לא הפעם. נפתח עוד קצת') }
+  }
+
+  const reveal = DUR[game.stage] / 4000
+  return <div className="space-y-4 text-center">
+    <div className="flex gap-2">{songs.map((_, n) => <span key={n} className="h-2 flex-1 rounded-full" style={{ background: n < game.pattern.length ? COLORS[game.pattern[n]] : n === i ? '#2A241F' : '#E5DCCB' }} />)}</div>
+    <p className="text-[#6E655C]">שיר {i + 1} מתוך 5{!game.reveal && ` · ${DUR[game.stage] / 1000} שניות · ${PTS[game.stage]} נק׳`}</p>
+    {game.reveal ? <>
+      <img src={song.artworkUrl} alt={`עטיפת האלבום של ${song.title}`} className="w-56 h-56 mx-auto rounded-xl shadow-lg" />
+      <div><p className="text-2xl font-bold">{song.title}</p><p className="text-[#6E655C]">{song.artist}</p></div>
+      <p className="text-lg font-medium" style={{ color: game.pattern[i] ? '#1F6F6B' : '#C4452D' }}>{game.pattern[i] ? `+${game.pattern[i]} נק׳` : 'לא הפעם'}</p>
+      <button className="underline px-4" onClick={() => status === 'idle' ? play(true) : stop()}>{status === 'idle' ? 'השמעת 30 שניות' : status === 'loading' ? 'טוען…' : 'עצירה'}</button>
+      <button className={hot + ' w-full'} onClick={() => { stop(); setGame({ pattern: game.pattern, stage: 0 }) }}>{i < 4 ? 'לשיר הבא' : 'לתוצאות'}</button>
+    </> : <>
+      <button className="rounded-full" onClick={() => play(false)} aria-label="נגן">
+        <Vinyl size={136} spin={status === 'playing'}>{status === 'loading' ? <span className="block w-6 h-6 border-2 border-current border-t-transparent rounded-full animate-spin" /> : <Icon name="play" size={28} />}</Vinyl>
+      </button>
+      <div className={'wave flex items-end gap-[3px] h-10 ' + (status === 'playing' ? 'live' : '')} dir="ltr">
+        {Array.from({ length: 32 }, (_, n) => <i key={n} style={{ height: 10 + (n * 17) % 29, animationDelay: `${(n % 7) * 70}ms`, background: n / 32 < reveal ? '#C4452D' : '#E5DCCB' }} />)}
+      </div>
+      <input className="w-full rounded-xl bg-[#FFFCF5] border border-[#E5DCCB] px-4 text-base scroll-mt-3" value={q} onChange={e => setQ(e.target.value)} onFocus={e => { const el = e.target; setTimeout(() => el.scrollIntoView({ block: 'start', behavior: 'smooth' }), 300) }} placeholder="חפשו שיר או אמן" />
+      {list.length > 0 && <div className="rounded-xl bg-[#FFFCF5] border border-[#E5DCCB] divide-y divide-[#E5DCCB] text-right">{list.map(r => <button key={r.trackId} className="block w-full px-4 py-2 text-right" onClick={() => answer(r)}><span className="block font-medium">{r.trackName}</span><span className="block text-sm text-[#6E655C]">{r.artistName}</span></button>)}</div>}
+      <button className="underline px-6 text-[#6E655C]" onClick={() => answer(null)}>דלגו</button>
+    </>}
+    <p className="text-[#C4452D] font-medium" aria-live="polite">{msg}</p>
+  </div>
+}
+
+return Game
+})()
+// ===== src/App.jsx =====
+const App = (() => {
+const square = p => p === 100 ? '🟩' : p === 60 ? '🟨' : p === 30 ? '🟧' : '🟥'
+const COLORS = { 100: '#1F6F6B', 60: '#E0A526', 30: '#D9782D', 0: '#C4452D' }
+const hot = 'rounded-xl bg-[#C4452D] text-white px-4 py-3 font-medium disabled:opacity-50'
+const soft = 'rounded-xl bg-[#FFFCF5] border border-[#E5DCCB] px-4 py-3 font-medium'
+const field = 'w-full rounded-xl bg-[#FFFCF5] border border-[#E5DCCB] px-4 text-base'
+const stored = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
+const keep = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch {} }
+
+function App() {
+  const [data, setData] = useState(), [game, setGame] = useState(), [error, setError] = useState('')
+  const [view, setView] = useState('home')
+  const [invite, setInvite] = useState(new URLSearchParams(location.search).get('squad'))
+  const fail = e => setError(e.message === 'squad_not_found' ? 'לא נמצאה חבורה עם הקוד הזה' : 'משהו נכשל. בדקו את החיבור ורעננו')
+  const refresh = async () => {
+    const d = await api.load(); setData(d)
+    setGame(g => g ?? stored('game-' + d.challenge?.id) ?? { pattern: [], stage: 0 })
+  }
+  useEffect(() => { refresh().catch(fail) }, [])
+  useEffect(() => { if (data?.challenge && game) keep('game-' + data.challenge.id, game) }, [game])
+  useEffect(() => {
+    if (!invite || !data?.profile) return
+    api.joinSquad(invite).then(() => { history.replaceState(null, '', location.pathname); setInvite(null); return refresh() }).catch(e => { setInvite(null); fail(e) })
+  }, [invite, data?.profile])
+  useEffect(() => { window.scrollTo(0, 0) }, [view])
+
+  if (!data || !game) return <p className="p-8 text-center">{error || 'טוען…'}</p>
+  const { user, challenge, profile, score } = data
+  if (!challenge) return <p className="p-8 text-center">עוד אין אתגר להיום. חזרו בקרוב</p>
+  const done = score || (game.pattern.length === 5 && !game.reveal)
+  const saveName = async name => {
+    if (profile) { const { error } = await db.from('users').update({ nickname: name }).eq('id', user.id); if (error) throw error }
+    else await api.saveNickname(name)
+    keep('nickname', name); await refresh()
+  }
+  const save = name => saveName(name).catch(fail)
+
+  return <main className="max-w-md mx-auto px-5 py-4">
+    {view !== 'home' && <header className="flex items-center justify-between mb-4">
+      <button className="flex items-center gap-1 font-medium" onClick={() => setView('home')}><Icon name="back" />לדף הבית</button>
+      <span className="font-bold text-lg">חמישייה</span></header>}
+    {error && <p className="text-[#C4452D] mb-3" role="alert">{error}</p>}
+    {view === 'home' ? <Home theme={challenge.theme} profile={profile} game={game} done={done} invite={invite} save={save} go={setView} />
+      : view === 'board' ? <Board data={data} refresh={refresh} fail={fail} />
+      : !done ? <Game songs={challenge.songs} game={game} setGame={setGame} />
+      : !profile ? <Nickname onSave={save} />
+      : <Results data={data} pattern={score?.results_pattern ?? game.pattern} refresh={refresh} fail={fail} />}
+  </main>
+}
+
+function Home({ theme, profile, game, done, invite, save, go }) {
+  const [edit, setEdit] = useState(false)
+  const started = game.pattern.length > 0 || game.stage > 0
+  return <div className="text-center space-y-4 pt-6">
+    <Vinyl size={128} />
+    <div><h1 className="text-5xl font-bold">חמישייה</h1><p className="text-[#6E655C] mt-1">חמישה שירים, שלושה רמזים, פעם ביום</p></div>
+    <p className="border-y border-[#E5DCCB] py-3"><span className="block text-sm text-[#6E655C]">הנושא של היום</span><span className="text-xl font-medium text-[#1F6F6B]">{theme}</span></p>
+    <button className={hot + ' w-full text-xl !py-4'} onClick={() => go('play')}>{done ? 'התוצאה שלי' : started ? 'להמשיך את הניחוש' : 'הניחוש היומי'}</button>
+    <button className={soft + ' w-full flex items-center justify-center gap-2'} onClick={() => go('board')}><Icon name="chart" />טבלאות</button>
+    {invite && !profile && <p className="text-[#1F6F6B] font-medium">הוזמנתם לחבורה. בחרו כינוי כדי להצטרף</p>}
+    {!profile || edit ? <Nickname initial={profile?.nickname ?? stored('nickname') ?? ''} onSave={n => { setEdit(false); save(n) }} />
+      : <button className="inline-flex items-center gap-2 px-3 text-[#6E655C]" onClick={() => setEdit(true)}><Icon name="user" size={18} />{profile.nickname}<span className="underline">שינוי</span></button>}
+  </div>
+}
+
+function Nickname({ initial = '', onSave }) {
+  const [name, setName] = useState(initial)
+  return <div className="space-y-2 text-right"><label className="block text-sm text-[#6E655C]" htmlFor="nick">איך לקרוא לכם בטבלה? בלי מייל ובלי סיסמה</label>
+    <div className="flex gap-2"><input id="nick" className={field} maxLength={16} value={name} onChange={e => setName(e.target.value)} placeholder="כינוי" />
+      <button className={soft} disabled={name.trim().length < 2} onClick={() => onSave(name.trim())}>שמירה</button></div></div>
+}
+
+function useBoard(squads, ready, user, fail) {
+  const [sid, setSid] = useState(squads[0]?.id), [rows, setRows] = useState([])
+  useEffect(() => { if (!sid && squads[0]) setSid(squads[0].id) }, [squads])
+  useEffect(() => {
+    setRows([])
+    if (!sid || !ready) return
+    const get = () => api.leaderboard(sid).then(setRows).catch(fail)
+    get(); const t = setInterval(get, 30000); return () => clearInterval(t)
+  }, [sid, ready])
+  return { sid, setSid, rows, rank: rows.findIndex(r => r.user_id === user.id) + 1 }
+}
+
+function National({ stats, total }) {
+  const max = Math.max(1, ...stats.distribution)
+  const mine = total === null ? -1 : Math.max(0, Math.floor((total - 1) / 100))
+  return <section className="space-y-2">
+    <h2 className="text-xl font-bold">השוואה ארצית</h2>
+    <p>{total !== null && (stats.total_players > 1 ? `עקפתם ${stats.percentile}% מהשחקנים היום · ` : 'אתם הראשונים היום · ')}ממוצע {stats.average_score} · {stats.total_players} שחקנים</p>
+    <div className="flex items-end gap-2 h-24" dir="ltr">{stats.distribution.map((n, b) => <div key={b} className="flex-1 rounded-t" style={{ height: `${n / max * 100}%`, minHeight: 3, background: b === mine ? '#C4452D' : '#1F6F6B' }} />)}</div>
+    <div className="flex text-xs text-[#6E655C]" dir="ltr">{['0-100', '101-200', '201-300', '301-400', '401-500'].map(l => <span key={l} className="flex-1 text-center">{l}</span>)}</div>
+  </section>
+}
+
+function Squad({ squads, board: { sid, setSid, rows, rank }, user, profile, refresh, fail }) {
+  const [text, setText] = useState('')
+  const enter = promise => promise.then(s => { setSid(s.id); setText(''); return refresh() }).catch(fail)
+  return <section className="space-y-2">
+    <h2 className="text-xl font-bold">החבורה שלי</h2>
+    {!profile ? <p className="text-[#6E655C]">בחרו כינוי בדף הבית כדי להצטרף לחבורה</p> : <>
+      {squads.length > 0 && <select className={field} value={sid} onChange={e => setSid(e.target.value)}>{squads.map(s => <option key={s.id} value={s.id}>{s.name} ({s.invite_code})</option>)}</select>}
+      {rows.map((r, n) => <div key={r.user_id} className={'flex justify-between p-3 rounded-lg ' + (r.user_id === user.id ? 'bg-[#1F6F6B] text-white' : 'bg-[#FFFCF5]')}>
+        <span>{n + 1}. {r.nickname} <small>· רצף {r.streak}</small></span><b>{r.total_score ?? 'טרם שיחק/ה'}</b></div>)}
+      {rank > 1 && rows[rank - 1].total_score !== null && <p>{rows[0].total_score - rows[rank - 1].total_score} נק׳ מהמקום הראשון</p>}
+      <input className={field} value={text} onChange={e => setText(e.target.value)} placeholder="קוד להצטרפות, או שם לחבורה חדשה" />
+      <div className="flex gap-2"><button className={soft + ' flex-1'} onClick={() => enter(api.joinSquad(text))}>הצטרפות</button>
+        <button className={soft + ' flex-1'} onClick={() => enter(api.createSquad(text.trim()))}>יצירת חבורה</button></div>
+    </>}
+  </section>
+}
+
+function Board({ data: { user, profile, challenge, score, squads }, refresh, fail }) {
+  const [stats, setStats] = useState()
+  const board = useBoard(squads, true, user, fail)
+  useEffect(() => { api.getStats(challenge.id, score?.total_score ?? 0).then(setStats).catch(fail) }, [])
+  return <div className="space-y-6">
+    {stats ? <National stats={stats} total={score?.total_score ?? null} /> : <p>טוען…</p>}
+    <Squad squads={squads} board={board} user={user} profile={profile} refresh={refresh} fail={fail} />
+  </div>
+}
+
+function Results({ data: { user, profile, challenge, squads }, pattern, refresh, fail }) {
+  const total = pattern.reduce((a, b) => a + b, 0)
+  const [stats, setStats] = useState(), [copied, setCopied] = useState(false)
+  const board = useBoard(squads, !!stats, user, fail)
+  useEffect(() => { api.submitScore(challenge.id, pattern).then(() => api.getStats(challenge.id, total)).then(s => { setStats(s); return refresh() }).catch(fail) }, [])
+  const squad = squads.find(s => s.id === board.sid)
+  const link = location.origin + location.pathname + (squad ? `?squad=${squad.invite_code}` : '')
+  const share = [`🎧 אתגר השירים היומי (${challenge.theme})`, pattern.map(square).join(' '),
+    `ניקוד: ${total}/500` + (stats?.total_players > 1 ? ` (עקפתי ${stats.percentile}% מהשחקנים!)` : ''),
+    board.rank ? `מקום #${board.rank} בחבורה 🏆` : '', link].filter(Boolean).join('\n')
+  return <div className="space-y-6">
+    <div className="text-center"><p className="text-6xl font-bold">{total}<span className="text-lg text-[#6E655C]">/500</span></p></div>
+    <ul className="divide-y divide-[#E5DCCB]">{challenge.songs.map((s, i) => <li key={i} className="flex items-center gap-3 py-2">
+      <img src={s.artworkUrl} alt="" className="w-11 h-11 rounded" />
+      <span className="flex-1"><span className="block font-medium">{s.title}</span><span className="block text-sm text-[#6E655C]">{s.artist}</span></span>
+      <b className="w-12 py-1 rounded text-center" style={{ background: COLORS[pattern[i]], color: pattern[i] === 60 ? '#2A241F' : '#fff' }}>{pattern[i]}</b></li>)}</ul>
+    <div className="space-y-2">
+      <button className={hot + ' w-full'} onClick={() => navigator.clipboard.writeText(share).then(() => setCopied(true))}>{copied ? 'הועתק' : 'העתקת תוצאה'}</button>
+      <a className={soft + ' block text-center'} href={'https://wa.me/?text=' + encodeURIComponent(share)}>שליחה בוואטסאפ</a>
+    </div>
+    {stats && <National stats={stats} total={total} />}
+    <Squad squads={squads} board={board} user={user} profile={profile} refresh={refresh} fail={fail} />
+  </div>
+}
+return App
+})()
+const root = ReactDOM.createRoot(document.getElementById('root'))
+root.render(configured ? <App /> : <p className="p-8 text-center">חסרים פרטי החיבור ל-Supabase בראש הקובץ index.html</p>)
+</script>
+</body>
+</html>
