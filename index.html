@@ -2,56 +2,29 @@
 <html lang="he" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,interactive-widget=resizes-content">
 <title>חמישייה</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Heebo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<script src="https://cdn.tailwindcss.com/3.4.17"></script>
-<script>
-  tailwind.config = {
-    theme: {
-      extend: {
-        fontFamily: { sans: ['Heebo', 'sans-serif'] },
-        colors: {
-          cream: '#FAF8F4',
-          surface: '#FFFFFF',
-          ink: '#1A1A24',
-          muted: '#6E6A7C',
-          line: '#E8E3D9',
-          coral: '#E85D3F',
-          coralHover: '#D14B2F',
-          mint: '#1E9E6B',
-          amberWarm: '#E5A024',
-          tealNote: '#2C6E7F'
-        }
-      }
-    }
-  }
-</script>
+<meta name="theme-color" content="#F7F1E6">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
-  body { font-family: 'Heebo', sans-serif; background-color: #FAF8F4; color: #1A1A24; -webkit-tap-highlight-color: transparent; }
-  .soft-shadow { box-shadow: 0 4px 20px -4px rgba(26, 26, 36, 0.06), 0 1px 3px rgba(26, 26, 36, 0.04); }
-  @keyframes pulse-ring {
-    0% { transform: scale(1); opacity: 0.45; }
-    100% { transform: scale(1.38); opacity: 0; }
-  }
-  .animate-pulse-ring { animation: pulse-ring 1.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite; }
-  @keyframes eq-bar {
-    0%, 100% { transform: scaleY(0.35); }
-    50% { transform: scaleY(1); }
-  }
-  .eq-1 { animation: eq-bar 0.7s ease-in-out infinite; }
-  .eq-2 { animation: eq-bar 0.55s ease-in-out infinite 0.15s; }
-  .eq-3 { animation: eq-bar 0.65s ease-in-out infinite 0.3s; }
+body{font-family:Rubik,Arial,sans-serif;background:#F7F1E6;color:#2A241F;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);-webkit-tap-highlight-color:transparent}
+button,input,select{font:inherit;min-height:48px}
+button:active{transform:scale(.98)}
+:focus-visible{outline:3px solid #1F6F6B;outline-offset:2px}
+.spin{animation:spin 2.4s linear infinite}
+.wave i{flex:1;border-radius:2px;transform-origin:bottom}
+.live i{animation:bounce .5s ease-in-out infinite alternate}
+@keyframes bounce{to{transform:scaleY(.55)}}
+@media (prefers-reduced-motion:reduce){.spin,.live i{animation:none}}
 </style>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
 <script src="https://cdn.jsdelivr.net/npm/react@18.3.1/umd/react.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/react-dom@18.3.1/umd/react-dom.production.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.26.4/babel.min.js"></script>
 </head>
-<body class="min-h-[100dvh] bg-cream text-ink antialiased">
-<div id="root"><p class="p-10 text-center text-muted font-medium">טוען את האתגר היומי…</p></div>
+<body >
+<div id="root"><p class="p-8 text-center">טוען…</p></div>
 <script>
 // ===== הגדרות: מלאו כאן (רק את המפתח הציבורי, לעולם לא service_role) =====
 const SUPABASE_URL = 'https://kmqwreyqhshqlhvuoaln.supabase.co'
@@ -61,642 +34,75 @@ const db = configured ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON
 </script>
 <script type="text/babel" data-presets="react">
 const { useState, useEffect, useRef } = React
-
-// ===== אייקוני SVG נקיים =====
-const Icons = {
-  Logo: () => (
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="12" r="9" />
-      <circle cx="12" cy="12" r="2.5" />
-      <path d="M12 3a9 9 0 0 1 6.36 2.64" strokeOpacity="0.45" />
-    </svg>
-  ),
-  Play: () => (
-    <svg width="32" height="32" viewBox="0 0 24 24" fill="currentColor" className="mr-[-3px]">
-      <path d="M8 5.14v14l11-7-11-7z" />
-    </svg>
-  ),
-  Stop: () => (
-    <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor">
-      <rect x="6" y="6" width="12" height="12" rx="2.5" />
-    </svg>
-  ),
-  User: () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="12" cy="8" r="4" />
-      <path d="M4 20c0-4 3.6-7 8-7s8 3 8 7" />
-    </svg>
-  ),
-  Trophy: () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6" />
-      <path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18" />
-      <path d="M4 22h16" />
-      <path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22" />
-      <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22" />
-      <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z" />
-    </svg>
-  ),
-  Back: () => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="m9 18 6-6-6-6" />
-    </svg>
-  ),
-  Search: () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <circle cx="11" cy="11" r="8" />
-      <path d="m21 21-4.3-4.3" />
-    </svg>
-  ),
-  Copy: () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <rect width="14" height="14" x="8" y="8" rx="2" ry="2" />
-      <path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" />
-    </svg>
-  ),
-  Check: () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M20 6 9 17l-5-5" />
-    </svg>
-  ),
-  Share: () => (
-    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
-    </svg>
-  ),
-  Music: () => (
-    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-      <path d="M9 18V5l12-2v13" />
-      <circle cx="6" cy="18" r="3" />
-      <circle cx="18" cy="16" r="3" />
-    </svg>
-  ),
-  Flame: () => (
-    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor" className="text-coral">
-      <path d="M12 2c.5 3.5-1.5 5.5-1.5 8 0 1.2.8 2 2 2 1.8 0 3-1.8 2.5-4.2C17.5 9.8 19 12.6 19 15.2 19 19 15.9 22 12 22s-7-3-7-6.8C5 11.4 7.7 7.6 12 2z"/>
-    </svg>
-  )
-}
-
+const PATHS = { play: 'M8 5l11 7-11 7z', stop: 'M7 7h10v10H7z', back: 'M9 5l7 7-7 7', chart: 'M5 20V11M12 20V4M19 20v-6', user: 'M12 12a4 4 0 100-8 4 4 0 000 8zM4 21c1-4 4-6 8-6s7 2 8 6' }
+const Icon = ({ name, size = 22 }) => <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={PATHS[name]} /></svg>
+const Vinyl = ({ size, spin, children }) => <span className="relative inline-flex items-center justify-center" style={{ width: size, height: size }}>
+  <svg className={'absolute inset-0 ' + (spin ? 'spin' : '')} viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="49" fill="#2A241F" />{[42, 36, 30].map(r => <circle key={r} cx="50" cy="50" r={r} fill="none" stroke="#F7F1E6" strokeOpacity=".18" />)}<path d="M50 8a42 42 0 0 1 42 42" fill="none" stroke="#FFFCF5" strokeOpacity=".35" strokeWidth="3" /><circle cx="50" cy="50" r="22" fill="#C4452D" /></svg>
+  <span className="relative text-[#FFFCF5]">{children}</span></span>
 // ===== src/itunes.js =====
 const itunes = (() => {
-  const cache = new Map()
-  function searchSongs(term) {
-    if (cache.has(term)) return Promise.resolve(cache.get(term))
-    return new Promise((resolve, reject) => {
-      const cb = 'it' + Math.random().toString(36).slice(2), script = document.createElement('script')
-      const end = () => { clearTimeout(timer); script.remove(); window[cb] = () => {} }
-      const bad = () => { end(); reject(new Error('itunes')) }
-      const timer = setTimeout(bad, 6000)
-      window[cb] = d => { end(); cache.set(term, d.results); resolve(d.results) }
-      script.onerror = bad
-      script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=8&country=IL&callback=${cb}`
-      document.head.append(script)
-    })
-  }
-  const norm = s => (s || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '')
-  const isMatch = (guess, song) => guess.trackId === song.trackId || (
-    [song.title, song.itunesTitle].some(t => norm(t) === norm(guess.trackName)) &&
-    [song.artist, song.itunesArtist].some(a => norm(a) === norm(guess.artistName)))
+// JSONP: עוקף בעיות CORS בדפדפן
+const cache = new Map()
+function searchSongs(term) {
+  if (cache.has(term)) return Promise.resolve(cache.get(term))
+  return new Promise((resolve, reject) => {
+    const cb = 'it' + Math.random().toString(36).slice(2), script = document.createElement('script')
+    const end = () => { clearTimeout(timer); script.remove(); window[cb] = () => {} }
+    const bad = () => { end(); reject(new Error('itunes')) }
+    const timer = setTimeout(bad, 6000)
+    window[cb] = d => { end(); cache.set(term, d.results); resolve(d.results) }
+    script.onerror = bad
+    script.src = `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=8&country=IL&callback=${cb}`
+    document.head.append(script)
+  })
+}
+const norm = s => (s || '').toLowerCase().replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^\p{L}\p{N}]/gu, '')
+const isMatch = (guess, song) => guess.trackId === song.trackId || (
+  [song.title, song.itunesTitle].some(t => norm(t) === norm(guess.trackName)) &&
+  [song.artist, song.itunesArtist].some(a => norm(a) === norm(guess.artistName)))
 
-  return { searchSongs, isMatch }
+return { searchSongs, isMatch }
 })()
-
 // ===== src/api.js =====
 const api = (() => {
-  const ok = ({ data, error }) => { if (error) throw error; return data }
-  const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
+const ok = ({ data, error }) => { if (error) throw error; return data }
+const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem' }).format(new Date())
 
-  async function signIn() {
-    const { session } = ok(await db.auth.getSession())
-    return session?.user ?? ok(await db.auth.signInAnonymously()).user
-  }
-  async function load() {
-    const user = await signIn(), id = today()
-    const [challenge, profile, score, squads] = await Promise.all([
-      db.from('daily_challenges').select().eq('id', id).maybeSingle(),
-      db.from('users').select().eq('id', user.id).maybeSingle(),
-      db.from('scores').select().eq('challenge_id', id).maybeSingle(),
-      db.from('squads').select(),
-    ]).then(r => r.map(ok))
-    return { user, challenge, profile, score, squads }
-  }
-  const saveNickname = async nickname => ok(await db.from('users').insert({ nickname }))
-  const submitScore = async (challenge_id, pattern) => {
-    const { error } = await db.from('scores').insert({ challenge_id, results_pattern: pattern, total_score: pattern.reduce((a, b) => a + b, 0) })
-    if (error && error.code !== '23505') throw error
-  }
-  const getStats = async (challenge_id, user_score) => ok(await db.rpc('get_daily_stats', { p_challenge_id: challenge_id, p_user_score: user_score }))[0]
-  const createSquad = async squad_name => ok(await db.rpc('create_squad', { squad_name }))
-  const joinSquad = async code => ok(await db.rpc('join_squad', { code }))
-  const leaderboard = async p_squad => ok(await db.rpc('get_leaderboard', { p_squad }))
+async function signIn() {
+  const { session } = ok(await db.auth.getSession())
+  return session?.user ?? ok(await db.auth.signInAnonymously()).user
+}
+async function load() {
+  const user = await signIn(), id = today()
+  const [challenge, profile, score, squads] = await Promise.all([
+    db.from('daily_challenges').select().eq('id', id).maybeSingle(),
+    db.from('users').select().eq('id', user.id).maybeSingle(),
+    db.from('scores').select().eq('challenge_id', id).maybeSingle(),
+    db.from('squads').select(),
+  ]).then(r => r.map(ok))
+  return { user, challenge, profile, score, squads }
+}
+const saveNickname = async nickname => ok(await db.from('users').insert({ nickname }))
+const submitScore = async (challenge_id, pattern) => {
+  const { error } = await db.from('scores').insert({ challenge_id, results_pattern: pattern, total_score: pattern.reduce((a, b) => a + b, 0) })
+  if (error && error.code !== '23505') throw error // 23505: כבר נשלח היום
+}
+const getStats = async (challenge_id, user_score) => ok(await db.rpc('get_daily_stats', { p_challenge_id: challenge_id, p_user_score: user_score }))[0]
+const createSquad = async squad_name => ok(await db.rpc('create_squad', { squad_name }))
+const joinSquad = async code => ok(await db.rpc('join_squad', { code }))
+const leaderboard = async p_squad => ok(await db.rpc('get_leaderboard', { p_squad }))
 
-  return { today, signIn, load, saveNickname, submitScore, getStats, createSquad, joinSquad, leaderboard }
+return { today, signIn, load, saveNickname, submitScore, getStats, createSquad, joinSquad, leaderboard }
 })()
+// ===== src/Game.jsx =====
+const Game = (() => {
+const { searchSongs, isMatch } = itunes
 
-// ===== כלי עיצוב משותפים =====
-const scoreColor = p => p === 100 ? 'bg-mint' : p === 60 ? 'bg-amberWarm' : p === 30 ? 'bg-coral' : 'bg-[#D65A5A]'
-const squareEmoji = p => p === 100 ? '🟩' : p === 60 ? '🟨' : p === 30 ? '🟧' : '🟥'
-const btnPrimary = 'rounded-2xl bg-coral hover:bg-coralHover active:scale-[0.98] text-white px-5 py-3.5 font-semibold transition-all disabled:opacity-45 disabled:pointer-events-none flex items-center justify-center gap-2 soft-shadow'
-const btnSecondary = 'rounded-2xl bg-surface hover:bg-[#F3EFE8] active:scale-[0.98] border border-line text-ink px-5 py-3 font-semibold transition-all flex items-center justify-center gap-2'
-const fieldCls = 'w-full rounded-2xl bg-surface border border-line focus:border-coral focus:outline-none px-4 py-3.5 text-ink placeholder:text-muted/70 transition-colors'
+const DUR = [500, 1500, 4000], PTS = [100, 60, 30]
+const hot = 'rounded-xl bg-[#C4452D] text-white px-4 py-3 font-medium'
+const COLORS = { 100: '#1F6F6B', 60: '#E0A526', 30: '#D9782D', 0: '#C4452D' }
 
-// ===== מסך המשחק =====
-function Game({ songs, game, setGame, onFinish }) {
+function Game({ songs, game, setGame }) {
   const i = game.pattern.length - (game.reveal ? 1 : 0), song = songs[i]
-  const DUR = [500, 1500, 4000], PTS = [100, 60, 30]
-  const audio = useRef(null), timer = useRef(), frame = useRef(), inputRef = useRef()
-  const [status, setStatus] = useState('idle'), [q, setQ] = useState(''), [list, setList] = useState([]), [msg, setMsg] = useState('')
-  if (!audio.current) audio.current = new Audio()
-
-  const stop = () => {
-    clearTimeout(timer.current); cancelAnimationFrame(frame.current)
-    const a = audio.current
-    a.onplaying = null; a.pause(); if (a.readyState) a.currentTime = 0
-    setStatus('idle')
-  }
-  useEffect(() => { const a = audio.current; a.preload = 'auto'; a.src = song.previewUrl; a.load(); return stop }, [song.previewUrl])
-
-  const play = full => {
-    stop(); setMsg(''); setStatus('loading')
-    const a = audio.current, ms = full ? 30000 : DUR[game.stage]
-    a.onplaying = () => {
-      setStatus('playing')
-      clearTimeout(timer.current); cancelAnimationFrame(frame.current)
-      timer.current = setTimeout(stop, ms - a.currentTime * 1000)
-      const tick = () => { if (a.currentTime * 1000 >= ms) stop(); else frame.current = requestAnimationFrame(tick) }
-      tick()
-    }
-    a.onwaiting = () => { clearTimeout(timer.current); setStatus('loading') }
-    a.onended = stop
-    a.play().catch(e => { if (e.name !== 'AbortError') { stop(); setMsg('השמע לא נטען. נסו ללחוץ שוב') } })
-  }
-
-  useEffect(() => {
-    setList([])
-    if (q.trim().length < 2) return
-    let live = true
-    const t = setTimeout(() => itunes.searchSongs(q.trim())
-      .then(r => { if (live) { setList(r); setMsg(r.length ? '' : 'לא נמצאו תוצאות לחיפוש') } })
-      .catch(() => live && setMsg('החיפוש לא זמין כרגע, נסו בעוד רגע')), 300)
-    return () => { live = false; clearTimeout(t) }
-  }, [q])
-
-  const answer = guess => {
-    stop(); setQ(''); setMsg('')
-    const right = guess && itunes.isMatch(guess, song)
-    if (right || game.stage === 2) {
-      setGame({ ...game, reveal: true, pattern: [...game.pattern, right ? PTS[game.stage] : 0] })
-    } else {
-      setGame({ ...game, stage: game.stage + 1 })
-      setMsg('לא הפעם. נפתחה האזנה ארוכה יותר')
-    }
-  }
-
-  return (
-    <div className="space-y-5">
-      {/* סרגל התקדמות של 5 השירים */}
-      <div className="flex items-center justify-between gap-2 px-1">
-        <div className="flex items-center gap-1.5 flex-1">
-          {[0,1,2,3,4].map(idx => {
-            const played = idx < game.pattern.length
-            const current = idx === i && !game.reveal
-            return (
-              <div key={idx} className={`h-2 flex-1 rounded-full transition-all duration-300 ${
-                played ? scoreColor(game.pattern[idx]) : current ? 'bg-coral/40' : 'bg-line'
-              }`} />
-            )
-          })}
-        </div>
-        <span className="text-xs font-semibold text-muted whitespace-nowrap">שיר {i + 1} מתוך 5</span>
-      </div>
-
-      {game.reveal ? (
-        <div className="bg-surface border border-line rounded-3xl p-6 text-center space-y-4 soft-shadow">
-          <div className="relative w-48 h-48 mx-auto rounded-2xl overflow-hidden soft-shadow border border-line/60">
-            <img src={song.artworkUrl} alt={`עטיפת האלבום של ${song.title}`} className="w-full h-full object-cover" />
-          </div>
-          <div className="space-y-1">
-            <h2 className="text-2xl font-bold text-ink leading-tight">{song.title}</h2>
-            <p className="text-muted font-medium">{song.artist}</p>
-          </div>
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full text-sm font-bold border border-line bg-cream">
-            <span className={`w-2.5 h-2.5 rounded-full ${scoreColor(game.pattern[i])}`} />
-            <span>{game.pattern[i] ? `+${game.pattern[i]} נקודות` : '0 נקודות · לא הפעם'}</span>
-          </div>
-          <div className="pt-2 space-y-2.5">
-            <button
-              className={btnSecondary + ' w-full'}
-              onClick={() => status === 'idle' ? play(true) : stop()}
-            >
-              {status === 'idle' ? <><Icons.Music /><span>השמעת 30 שניות</span></> : status === 'loading' ? 'טוען שמע…' : 'עצירת ניגון'}
-            </button>
-            <button
-              className={btnPrimary + ' w-full'}
-              onClick={() => {
-                stop()
-                if (i < 4) setGame({ pattern: game.pattern, stage: 0 })
-                else { setGame({ pattern: game.pattern, stage: 0 }); onFinish && onFinish() }
-              }}
-            >
-              <span>{i < 4 ? 'לשיר הבא' : 'לתוצאות היומיות'}</span>
-            </button>
-          </div>
-        </div>
-      ) : (
-        <div className="bg-surface border border-line rounded-3xl p-6 space-y-6 soft-shadow">
-          {/* שלבי האזנה */}
-          <div className="flex items-center justify-center gap-2">
-            {DUR.map((ms, idx) => (
-              <div key={ms} className={`px-3 py-1 rounded-full text-xs font-semibold border transition-all ${
-                idx === game.stage
-                  ? 'bg-ink text-white border-ink'
-                  : idx < game.stage
-                    ? 'bg-cream text-muted border-line line-through'
-                    : 'bg-cream text-muted border-line'
-              }`}>
-                {ms / 1000} שניות · {PTS[idx]} נק׳
-              </div>
-            ))}
-          </div>
-
-          {/* כפתור ניגון מרכזי */}
-          <div className="flex flex-col items-center justify-center py-3">
-            <div className="relative">
-              {status === 'playing' && (
-                <div className="absolute inset-0 rounded-full bg-coral animate-pulse-ring" />
-              )}
-              <button
-                className="relative w-24 h-24 rounded-full bg-coral hover:bg-coralHover active:scale-95 text-white flex items-center justify-center transition-all soft-shadow"
-                onClick={() => status === 'playing' ? stop() : play(false)}
-                aria-label="נגן דגימה"
-              >
-                {status === 'loading' ? (
-                  <span className="inline-block w-8 h-8 border-4 border-white border-t-transparent rounded-full animate-spin" />
-                ) : status === 'playing' ? (
-                  <div className="flex items-end gap-1.5 h-7">
-                    <span className="w-1.5 bg-white rounded-full h-full eq-1" />
-                    <span className="w-1.5 bg-white rounded-full h-full eq-2" />
-                    <span className="w-1.5 bg-white rounded-full h-full eq-3" />
-                  </div>
-                ) : (
-                  <Icons.Play />
-                )}
-              </button>
-            </div>
-            <p className="text-sm text-muted font-medium mt-3">
-              {status === 'playing' ? 'מנגן עכשיו…' : status === 'loading' ? 'טוען דגימה…' : 'לחצו להשמעת הדגימה'}
-            </p>
-          </div>
-
-          {/* חיפוש שיר */}
-          <div className="space-y-2.5">
-            <div className="relative">
-              <div className="absolute right-3.5 top-1/2 -translate-y-1/2 text-muted pointer-events-none">
-                <Icons.Search />
-              </div>
-              <input
-                ref={inputRef}
-                className={fieldCls + ' pr-10 !bg-cream'}
-                value={q}
-                onFocus={() => setTimeout(() => inputRef.current?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 250)}
-                onChange={e => setQ(e.target.value)}
-                placeholder="הקלידו שם שיר או אמן…"
-              />
-            </div>
-
-            {list.length > 0 && (
-              <div className="max-h-56 overflow-y-auto rounded-2xl border border-line bg-cream divide-y divide-line">
-                {list.map(r => (
-                  <button
-                    key={r.trackId}
-                    className="w-full px-4 py-3 text-right hover:bg-surface active:bg-line/40 transition-colors flex flex-col"
-                    onClick={() => answer(r)}
-                  >
-                    <span className="font-semibold text-sm text-ink">{r.trackName}</span>
-                    <span className="text-xs text-muted">{r.artistName}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {msg && (
-            <p className="text-center text-sm font-medium text-coral bg-coral/10 rounded-xl py-2 px-3" aria-live="polite">
-              {msg}
-            </p>
-          )}
-
-          <button
-            className="w-full py-2.5 text-sm font-semibold text-muted hover:text-ink transition-colors"
-            onClick={() => answer(null)}
-          >
-            {game.stage < 2 ? 'דלגו לשלב הארוך יותר' : 'ויתור וחשיפת השיר'}
-          </button>
-        </div>
-      )}
-    </div>
-  )
-}
-
-// ===== מסך הגדרת כינוי (ללא מייל) =====
-function NicknameModal({ onSave, onClose, initial = '' }) {
-  const [name, setName] = useState(initial)
-  return (
-    <div className="bg-surface border border-line rounded-3xl p-6 space-y-4 soft-shadow">
-      <div className="space-y-1">
-        <h2 className="text-xl font-bold text-ink">איך להציג אתכם בטבלה?</h2>
-        <p className="text-sm text-muted">ללא מייל או סיסמה — בוחרים כינוי ושומרים במכשיר.</p>
-      </div>
-      <input
-        className={fieldCls + ' !bg-cream'}
-        maxLength={16}
-        value={name}
-        onChange={e => setName(e.target.value)}
-        placeholder="הקלידו כינוי (למשל: איתי)"
-      />
-      <div className="flex gap-2">
-        <button className={btnPrimary + ' flex-1'} disabled={name.trim().length < 2} onClick={() => onSave(name.trim())}>
-          שמירה
-        </button>
-        {onClose && (
-          <button className={btnSecondary} onClick={onClose}>
-            ביטול
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-// ===== מסך תוצאות וטבלאות =====
-function Results({ data: { user, challenge, squads }, pattern, refresh, fail, onlyBoard = false }) {
-  const hasPlayed = pattern && pattern.length === 5
-  const total = hasPlayed ? pattern.reduce((a, b) => a + b, 0) : 0
-  const [stats, setStats] = useState(), [sid, setSid] = useState(squads[0]?.id), [rows, setRows] = useState([])
-  const [text, setText] = useState(''), [copied, setCopied] = useState(false)
-  const squad = squads.find(s => s.id === sid)
-
-  useEffect(() => {
-    if (!hasPlayed) return
-    api.submitScore(challenge.id, pattern).then(() => api.getStats(challenge.id, total)).then(setStats).catch(fail)
-  }, [hasPlayed])
-
-  useEffect(() => {
-    if (!sid) return
-    const get = () => api.leaderboard(sid).then(setRows).catch(fail)
-    get(); const t = setInterval(get, 30000); return () => clearInterval(t)
-  }, [sid, stats])
-
-  const enter = promise => promise.then(s => { setSid(s.id); setText(''); return refresh() }).catch(fail)
-  const rank = rows.findIndex(r => r.user_id === user.id) + 1
-  const link = location.origin + location.pathname + (squad ? `?squad=${squad.invite_code}` : '')
-  const share = hasPlayed ? [
-    `חמישייה (${challenge.theme})`,
-    pattern.map(squareEmoji).join(' '),
-    `ניקוד: ${total}/500` + (stats?.total_players > 1 ? ` (עקפתי ${stats.percentile}% מהשחקנים)` : ''),
-    rank ? `מקום #${rank} בחבורה` : '',
-    link
-  ].filter(Boolean).join('\n') : ''
-
-  const max = Math.max(1, ...(stats?.distribution ?? []))
-
-  return (
-    <div className="space-y-4">
-      {!onlyBoard && hasPlayed && (
-        <div className="bg-surface border border-line rounded-3xl p-6 text-center space-y-4 soft-shadow">
-          <div>
-            <p className="text-xs font-semibold text-muted mb-1">התוצאה שלך להיום</p>
-            <p className="text-5xl font-extrabold text-ink tracking-tight">
-              {total}<span className="text-lg font-medium text-muted">/500</span>
-            </p>
-          </div>
-          <div className="flex items-center justify-center gap-2">
-            {pattern.map((p, idx) => (
-              <div key={idx} className={`w-10 h-10 rounded-xl ${scoreColor(p)} text-white text-xs font-bold flex items-center justify-center soft-shadow`}>
-                {p}
-              </div>
-            ))}
-          </div>
-
-          {stats && (
-            <div className="pt-2 space-y-2">
-              <p className="text-sm text-muted font-medium">
-                {stats.total_players > 1 ? `עקפתם ${stats.percentile}% מהשחקנים היום` : 'אתם הראשונים לשחק היום'} · ממוצע {stats.average_score}
-              </p>
-              <div className="flex items-end gap-1.5 h-20 pt-2" dir="ltr">
-                {stats.distribution.map((n, b) => (
-                  <div key={b} className={'flex-1 rounded-t-lg transition-all ' + (b === Math.max(0, Math.floor((total - 1) / 100)) ? 'bg-coral' : 'bg-line')} style={{ height: `${Math.max(8, n / max * 100)}%` }} />
-                ))}
-              </div>
-              <div className="flex text-[11px] font-medium text-muted" dir="ltr">
-                {['0-100', '101-200', '201-300', '301-400', '401-500'].map(l => <span key={l} className="flex-1 text-center">{l}</span>)}
-              </div>
-            </div>
-          )}
-
-          <div className="pt-2 flex flex-col gap-2">
-            <button className={btnPrimary + ' w-full'} onClick={() => navigator.clipboard.writeText(share).then(() => { setCopied(true); setTimeout(() => setCopied(false), 2500) })}>
-              {copied ? <><Icons.Check /><span>הועתק ללוח</span></> : <><Icons.Copy /><span>העתקת תוצאה לשיתוף</span></>}
-            </button>
-            <a className={btnSecondary + ' w-full'} href={'https://wa.me/?text=' + encodeURIComponent(share)}>
-              <Icons.Share /><span>שליחה בוואטסאפ</span>
-            </a>
-          </div>
-        </div>
-      )}
-
-      {/* טבלאות וחבורות */}
-      <section className="bg-surface border border-line rounded-3xl p-5 space-y-4 soft-shadow">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold text-ink flex items-center gap-2">
-            <Icons.Trophy />
-            <span>טבלאות וחבורות</span>
-          </h2>
-          {squads.length > 0 && (
-            <span className="text-xs font-medium text-muted">{squads.length} חבורות</span>
-          )}
-        </div>
-
-        {squads.length > 0 ? (
-          <>
-            <select className={fieldCls + ' !bg-cream !py-2.5 text-sm font-semibold'} value={sid} onChange={e => setSid(e.target.value)}>
-              {squads.map(s => <option key={s.id} value={s.id}>{s.name} ({s.invite_code})</option>)}
-            </select>
-            <div className="space-y-1.5">
-              {rows.map((r, n) => {
-                const me = r.user_id === user.id
-                return (
-                  <div key={r.user_id} className={`flex items-center justify-between px-3.5 py-2.5 rounded-2xl text-sm transition-colors ${me ? 'bg-coral/12 border border-coral/30 font-bold text-ink' : 'bg-cream text-ink'}`}>
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-5 text-center font-bold text-muted">{n + 1}</span>
-                      <span>{r.nickname}</span>
-                      {r.streak > 0 && (
-                        <span className="inline-flex items-center gap-0.5 text-xs text-muted font-medium">
-                          <Icons.Flame />{r.streak}
-                        </span>
-                      )}
-                    </div>
-                    <span className="font-bold">{r.total_score ?? <span className="text-xs font-normal text-muted">טרם שיחק/ה</span>}</span>
-                  </div>
-                )
-              })}
-            </div>
-            {rank > 1 && rows[0]?.total_score != null && (
-              <p className="text-xs text-center text-muted font-medium">
-                פער של {rows[0].total_score - total} נקודות מהמקום הראשון
-              </p>
-            )}
-          </>
-        ) : (
-          <p className="text-sm text-muted bg-cream rounded-2xl p-4 text-center">
-            עדיין לא הצטרפתם לחבורה. צרו חבורה חדשה לחברים או הצטרפו עם קוד.
-          </p>
-        )}
-
-        <div className="pt-2 border-t border-line space-y-2.5">
-          <input className={fieldCls + ' !bg-cream !py-2.5 text-sm'} value={text} onChange={e => setText(e.target.value)} placeholder="קוד להצטרפות, או שם לחבורה חדשה" />
-          <div className="grid grid-cols-2 gap-2">
-            <button className={btnSecondary + ' !py-2.5 text-sm'} disabled={!text.trim()} onClick={() => enter(api.joinSquad(text))}>הצטרפות עם קוד</button>
-            <button className={btnPrimary + ' !py-2.5 text-sm'} disabled={!text.trim()} onClick={() => enter(api.createSquad(text.trim()))}>יצירת חבורה</button>
-          </div>
-        </div>
-      </section>
-    </div>
-  )
-}
-
-// ===== אפליקציה ראשית (כולל דף בית) =====
-function App() {
-  const stored = k => { try { return JSON.parse(localStorage.getItem(k)) } catch { return null } }
-  const [data, setData] = useState(), [game, setGame] = useState(), [error, setError] = useState('')
-  const [view, setView] = useState('home') // home | play | boards | nickname
-  const [invite, setInvite] = useState(new URLSearchParams(location.search).get('squad'))
-
-  const fail = e => setError(e.message === 'squad_not_found' ? 'לא נמצאה חבורה עם הקוד הזה' : 'משהו נכשל. בדקו את החיבור ורעננו')
-  const refresh = async () => {
-    const d = await api.load(); setData(d)
-    setGame(g => g ?? stored('game-' + d.challenge?.id) ?? { pattern: [], stage: 0 })
-  }
-  useEffect(() => { refresh().catch(fail) }, [])
-  useEffect(() => { if (data?.challenge && game) localStorage.setItem('game-' + data.challenge.id, JSON.stringify(game)) }, [game])
-  useEffect(() => {
-    if (!invite || !data?.profile) return
-    api.joinSquad(invite).then(() => { history.replaceState(null, '', location.pathname); setInvite(null); setView('boards'); return refresh() }).catch(e => { setInvite(null); fail(e) })
-  }, [invite, data?.profile])
-
-  if (!data || !game) return <p className="p-10 text-center text-muted font-medium">{error || 'טוען את חמישייה…'}</p>
-  const { challenge, profile, score } = data
-  if (!challenge) return <p className="p-10 text-center text-muted font-medium">עוד אין אתגר להיום. חזרו בקרוב</p>
-
-  const done = Boolean(score || game.pattern.length === 5)
-  const activePattern = score?.results_pattern ?? game.pattern
-  const inProgress = !done && game.pattern.length > 0
-
-  return (
-    <main className="max-w-md mx-auto px-4 pt-5 pb-10 space-y-5">
-      {/* כותרת עליונה נקייה */}
-      <header className="flex items-center justify-between">
-        <button className="flex items-center gap-2.5 text-ink hover:opacity-80 transition-opacity" onClick={() => setView('home')}>
-          <span className="w-9 h-9 rounded-xl bg-coral text-white flex items-center justify-center soft-shadow">
-            <Icons.Logo />
-          </span>
-          <span className="text-xl font-extrabold tracking-tight">חמישייה</span>
-        </button>
-
-        <div className="flex items-center gap-2">
-          {view !== 'home' && (
-            <button className="w-9 h-9 rounded-xl bg-surface border border-line flex items-center justify-center text-muted hover:text-ink transition-colors" onClick={() => setView('home')} aria-label="חזרה לדף הבית">
-              <Icons.Back />
-            </button>
-          )}
-          <button
-            className="h-9 px-3 rounded-xl bg-surface border border-line flex items-center gap-1.5 text-sm font-semibold text-ink hover:bg-[#F3EFE8] transition-colors"
-            onClick={() => setView('nickname')}
-          >
-            <Icons.User />
-            <span>{profile ? profile.nickname : 'כניסה'}</span>
-          </button>
-        </div>
-      </header>
-
-      {error && (
-        <div className="text-sm font-medium text-coral bg-coral/10 border border-coral/20 rounded-2xl px-4 py-2.5 text-center">
-          {error}
-        </div>
-      )}
-
-      {/* מסך הגדרת כינוי */}
-      {(view === 'nickname' || (!profile && (done || invite) && view !== 'home')) ? (
-        <NicknameModal
-          initial={profile?.nickname || ''}
-          onSave={n => api.saveNickname(n).then(() => { setView(done ? 'boards' : 'home'); return refresh() }).catch(fail)}
-          onClose={view === 'nickname' ? () => setView('home') : null}
-        />
-      ) : view === 'home' ? (
-        /* דף בית נעים ומוזיקלי */
-        <div className="space-y-4">
-          <section className="bg-surface border border-line rounded-3xl p-6 space-y-5 soft-shadow">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-tealNote/10 text-tealNote text-xs font-bold">
-              <span>הנושא של היום</span>
-              <span>·</span>
-              <span>{challenge.theme}</span>
-            </div>
-
-            <div className="space-y-2">
-              <h1 className="text-3xl font-extrabold text-ink leading-tight">חמישה שירים. שלושה רמזים לכל שיר.</h1>
-              <p className="text-sm text-muted leading-relaxed">
-                מאזינים ל-0.5, 1.5 או 4 שניות מהפתיח, מזהים את השיר ומשווים תוצאות מול החברים והארץ.
-              </p>
-            </div>
-
-            <button
-              className={btnPrimary + ' w-full text-base'}
-              onClick={() => setView(done ? 'boards' : 'play')}
-            >
-              <span>{done ? 'לתוצאות היומיות שלך' : inProgress ? 'המשך הניחוש היומי' : 'להתחלת הניחוש היומי'}</span>
-            </button>
-          </section>
-
-          <div className="grid grid-cols-2 gap-3">
-            <button
-              className="bg-surface border border-line hover:bg-[#F3EFE8] rounded-3xl p-4 text-right space-y-2 transition-colors soft-shadow"
-              onClick={() => setView('boards')}
-            >
-              <span className="w-9 h-9 rounded-xl bg-amberWarm/15 text-amberWarm flex items-center justify-center">
-                <Icons.Trophy />
-              </span>
-              <div>
-                <p className="font-bold text-ink text-sm">טבלאות וחבורות</p>
-                <p className="text-xs text-muted">דירוג יומי ורצפים</p>
-              </div>
-            </button>
-
-            <button
-              className="bg-surface border border-line hover:bg-[#F3EFE8] rounded-3xl p-4 text-right space-y-2 transition-colors soft-shadow"
-              onClick={() => setView('nickname')}
-            >
-              <span className="w-9 h-9 rounded-xl bg-mint/15 text-mint flex items-center justify-center">
-                <Icons.User />
-              </span>
-              <div>
-                <p className="font-bold text-ink text-sm">{profile ? profile.nickname : 'כניסת משתמש'}</p>
-                <p className="text-xs text-muted">{profile ? 'משתמש מחובר ללא מייל' : 'הגדרת כינוי בלי מייל'}</p>
-              </div>
-            </button>
-          </div>
-        </div>
-      ) : view === 'play' && !done ? (
-        <Game songs={challenge.songs} game={game} setGame={setGame} onFinish={() => setView('boards')} />
-      ) : (
-        <Results data={data} pattern={activePattern} refresh={refresh} fail={fail} onlyBoard={!done} />
-      )}
-    </main>
-  )
-}
-
-const root = ReactDOM.createRoot(document.getElementById('root'))
-root.render(configured ? <App /> : <p className="p-8 text-center">חסרים פרטי החיבור ל-Supabase בראש הקובץ index.html</p>)
-</script>
-</body>
-</html>
+  const audio = useRef(null), timer = useRef(), frame = useRef()
+  const [status, setStatus] = useState('idle'), [q, setQ]
